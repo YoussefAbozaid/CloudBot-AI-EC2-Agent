@@ -1,186 +1,362 @@
-# CloudBot — AI Agent for EC2 Automation
+# CloudBot — AI-Powered EC2 Automation Agent
 
-CloudBot is a ChatGPT-inspired Streamlit chat application that uses Groq tool calling, Python, and Boto3 to manage Amazon EC2 instances in an AWS Academy Learner Lab. The microphone is built directly into the chat composer, supports Arabic and English transcription, and assistant replies can be read aloud with browser speech voices. The interface includes an animated Thinking indicator while CloudBot processes requests.
+<div align="center">
+
+<img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=25&pause=1000&color=38BDF8&center=true&vCenter=true&width=750&lines=Meet+CloudBot+%F0%9F%A4%96;Your+AI+Agent+for+AWS+EC2+Automation;Talk+to+AWS+in+Natural+Language;Powered+by+Groq+%7C+Python+%7C+Boto3" alt="CloudBot Animated Header" />
+
+<br/>
+
+**An AI-powered conversational agent that makes Amazon EC2 management easier through natural language and voice commands.**
+
+<br/>
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-Framework-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![AWS](https://img.shields.io/badge/AWS-EC2-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/ec2/)
+[![Groq](https://img.shields.io/badge/Groq-LLM%20%26%20Whisper-F55036?style=for-the-badge)](https://groq.com/)
+[![Boto3](https://img.shields.io/badge/Boto3-AWS%20SDK-232F3E?style=for-the-badge&logo=amazonaws&logoColor=white)](https://boto3.amazonaws.com/v1/documentation/api/latest/index.html)
+
+<br/>
+
+[Features](#-features) •
+[Architecture](#-architecture) •
+[Installation](#-installation) •
+[Usage](#-usage) •
+[Security](#-security-guardrails) •
+[Project Structure](#-project-structure)
+
+</div>
+
+---
+
+## Overview
+
+**CloudBot** is an AI-powered conversational application designed to simplify Amazon EC2 instance management.
+
+Instead of navigating multiple AWS Console pages or writing commands manually, users can communicate with CloudBot using natural language in **Arabic or English**.
+
+CloudBot interprets user requests through a Large Language Model (LLM), prepares the appropriate EC2 operation, and executes it through Python's Boto3 SDK only after receiving explicit user confirmation.
+
+The application also supports voice input and spoken responses, providing a more interactive cloud-management experience.
 
 ## Features
 
-- Chat in plain English or Arabic.
-- Record a voice message from the microphone button built into the bottom chat composer.
-- Transcribe Arabic or English speech with Groq Whisper (`whisper-large-v3-turbo`) using automatic language detection.
-- Read the latest CloudBot reply aloud using the browser's built-in Text-to-Speech voices. No separate TTS API key is needed; voice availability depends on the browser/operating system.
-- Prepare an EC2 create request from a natural-language instruction.
-- Require a separate YES/NO response before creating an instance.
-- Show the instance ID, state, public IP, private IP, AMI, and region after creation.
-- Prepare a termination request for one exact instance ID.
-- Verify `Project=CloudBot` and `ManagedBy=CloudBot` tags before termination.
-- Require a separate YES/NO response before termination.
-- Allowlist only micro/small instance types.
-- Hard-code `MinCount=1` and `MaxCount=1` in the Boto3 create call.
-- Add tags to each instance and its root EBS volume.
+### AI-Powered Interaction
+- Natural-language conversations in Arabic and English.
+- LLM-powered request understanding using Groq.
+- Tool-calling workflow for preparing EC2 operations.
+- ChatGPT-inspired conversational interface.
+
+### Voice Interaction
+- Integrated microphone inside the chat composer.
+- Speech-to-text using Groq Whisper.
+- Arabic and English automatic language detection.
+- Browser-based Text-to-Speech for assistant responses.
+- Animated Thinking indicator while processing requests.
+
+### Amazon EC2 Automation
+- Create one EC2 instance from a natural-language request.
+- Terminate CloudBot-managed instances.
+- Display instance ID, state, public IP, private IP, AMI, and AWS region.
+- Automatically apply ownership and project tags.
+- Support for selected micro and small instance types.
+
+### Safety First
+- Explicit YES/NO confirmation before creating instances.
+- Explicit YES/NO confirmation before terminating instances.
+- One instance per request.
+- Instance-type allowlist.
+- Ownership verification before termination.
+
+---
 
 ## Architecture
 
-`User text / microphone → Streamlit → (Groq Whisper for audio) → Groq LLM tool calling → local validation → separate confirmation → Boto3 → Amazon EC2`
+CloudBot connects conversational AI with AWS infrastructure through a controlled execution workflow.
 
-For spoken replies:
+```mermaid
+flowchart TD
+    A["User"] --> B["Streamlit Chat Interface"]
 
-`Latest assistant reply → Browser SpeechSynthesis → speaker`
+    B --> C{"Input Type"}
 
-Important safety design: the LLM tools only prepare requests. They do not create or terminate resources. The Streamlit app performs the write operation only after a separate explicit YES response. Voice input is transcribed into text and enters the exact same guarded workflow as typed messages. The voice transcript is never treated as confirmation unless it is recognized as an explicit YES response.
+    C -->|Text| D["Natural Language Request"]
+    C -->|Voice| E["Groq Whisper STT"]
 
-## Requirements
+    E --> D
 
-- Python 3.10 or newer.
-- Streamlit 1.55 or newer (`st.chat_input(accept_audio=True)` provides the integrated microphone button).
-- An AWS Academy Learner Lab that is started and has EC2 permissions.
-- Temporary AWS CLI credentials from the Learner Lab.
-- A Groq API key for the LLM and Whisper transcription.
-- Internet access for Groq API calls.
-- A modern browser such as Chrome or Edge. Microphone access is available on localhost; allow microphone permission when prompted.
+    D --> F["Groq LLM"]
+    F --> G["Tool Calling"]
+    G --> H["Request Validation"]
 
-## 1. Create your Groq API key
+    H --> I["Confirmation Preview"]
+    I --> J{"User Confirmation"}
 
-1. Open the Groq Console: https://console.groq.com/keys
-2. Create an API key and copy it once.
-3. Keep it private. Do not commit it to GitHub.
+    J -->|NO| K["Cancel Operation"]
+    J -->|YES| L["Python Boto3 SDK"]
 
-The default chat model is `openai/gpt-oss-20b`. The default speech-to-text model is `whisper-large-v3-turbo`. You can change `GROQ_MODEL` or `GROQ_STT_MODEL` in `.env` to another supported model enabled for your account.
+    L --> M["Amazon EC2"]
+    M --> N["Operation Result"]
 
-## 2. Set up AWS Academy credentials
-
-1. Start your AWS Academy Learner Lab.
-2. Open **AWS Details** (or the credentials panel in your lab) and find **AWS CLI** credentials.
-3. Copy all three temporary values: Access Key, Secret Access Key, and Session Token.
-4. In the same PowerShell window where you will run CloudBot, set them as environment variables:
-
-```powershell
-$env:AWS_ACCESS_KEY_ID="PASTE_ACCESS_KEY_HERE"
-$env:AWS_SECRET_ACCESS_KEY="PASTE_SECRET_KEY_HERE"
-$env:AWS_SESSION_TOKEN="PASTE_SESSION_TOKEN_HERE"
-$env:AWS_DEFAULT_REGION="us-east-1"
+    N --> B
 ```
 
-Replace the region with the same region selected in your AWS Academy Console. Do not paste credentials into Python source files, `.env`, screenshots, or GitHub. These credentials are temporary; repeat this step when the Learner Lab session expires or you receive new credentials.
+### Technology Stack
 
-## 3. Set up the project on Windows PowerShell
+| Technology | Purpose |
+|---|---|
+| Python | Core application logic |
+| Streamlit | Interactive chat interface |
+| Groq API | LLM inference and tool calling |
+| GPT-OSS-20B | Default conversational model |
+| Whisper Large V3 Turbo | Speech-to-text |
+| Boto3 | AWS SDK for Python |
+| Amazon EC2 | Cloud infrastructure |
+| Browser SpeechSynthesis | Text-to-speech |
+| HTML / CSS / JavaScript | UI customization |
 
-Open PowerShell in the `CloudBot` project folder and run:
+---
+
+## Security Guardrails
+
+CloudBot is designed with safety restrictions to prevent unintended AWS operations.
+
+| Guardrail | Implementation |
+|---|---|
+| Instance Types | Only approved micro/small types |
+| Instance Count | Exactly one instance per request |
+| Creation Confirmation | Separate explicit YES required |
+| Termination Confirmation | Separate explicit YES required |
+| Ownership Verification | Requires `Project=CloudBot` and `ManagedBy=CloudBot` |
+| Resource Tagging | Applies project and ownership tags |
+| Execution Control | LLM prepares operations; application executes them after confirmation |
+
+**Important:** The LLM does not directly execute AWS operations. It prepares structured requests, while the application validates them and waits for explicit confirmation before making changes.
+
+---
+
+## Installation
+
+### Prerequisites
+
+Before running CloudBot, make sure you have:
+
+- Python 3.10 or newer.
+- An AWS Academy Learner Lab with EC2 permissions.
+- A Groq API key.
+- Git installed.
+- A modern browser such as Chrome or Edge.
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/YoussefAbozaid/CloudBot-AI-EC2-Agent.git
+
+cd CloudBot-AI-EC2-Agent
+```
+
+### 2. Create a Virtual Environment
 
 ```powershell
 py -m venv .venv
+
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
 ```
 
-Open `.env` and replace `GROQ_API_KEY` with your Groq key. Confirm `AWS_REGION` matches the Learner Lab region. Do not overwrite an existing `.env` when updating the project; it contains your API key.
-
-If PowerShell blocks activation, run this for the current PowerShell process:
+If PowerShell blocks activation:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
 
-Then activate the environment again.
+### 3. Install Dependencies
 
-## 4. Run CloudBot
+```bash
+python -m pip install --upgrade pip
+
+pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+
+Create your local `.env` file:
 
 ```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and configure your Groq API key:
+
+```env
+GROQ_API_KEY=your_groq_api_key
+
+GROQ_MODEL=openai/gpt-oss-20b
+
+GROQ_STT_MODEL=whisper-large-v3-turbo
+
+AWS_REGION=us-east-1
+
+AMI_ID=
+
+OWNER_TAG=CloudBotUser
+```
+
+Never upload your `.env` file or API keys to GitHub.
+
+### 5. Configure AWS Academy Credentials
+
+Start your AWS Academy Learner Lab and obtain your temporary AWS CLI credentials.
+
+In PowerShell, set:
+
+```powershell
+$env:AWS_ACCESS_KEY_ID="YOUR_ACCESS_KEY"
+
+$env:AWS_SECRET_ACCESS_KEY="YOUR_SECRET_KEY"
+
+$env:AWS_SESSION_TOKEN="YOUR_SESSION_TOKEN"
+
+$env:AWS_DEFAULT_REGION="us-east-1"
+```
+
+Make sure the selected region matches your AWS Academy environment.
+
+**Note:** AWS Academy credentials are temporary and must be refreshed when the Learner Lab session expires.
+
+### 6. Run CloudBot
+
+```bash
 streamlit run app.py
 ```
 
-Open the local URL printed by Streamlit, normally `http://localhost:8501`. Use **Test AWS connection** in the sidebar before creating resources.
+Open the local URL displayed in your terminal, usually:
 
-## 5. Use the integrated microphone
+```text
+http://localhost:8501
+```
 
-1. Open CloudBot in Chrome or Edge.
-2. Allow microphone access when the browser asks. If access was blocked, open the site permissions from the icon beside the address bar and set Microphone to Allow, then reload the page.
-3. Use the microphone icon inside the same chat composer where you type messages. There is no separate recording panel.
-4. Record a short message and submit it. CloudBot transcribes the recording automatically, then handles the transcript exactly like a typed chat request.
+---
 
-The recorded input is sent to Groq Whisper for transcription. Audio transcription is subject to your Groq account's model availability, usage limits, and current pricing.
+## Usage
 
-## 6. Hear CloudBot's reply
+### 1. Create an EC2 Instance
 
-Under the latest assistant reply, click the compact **Listen** control. Click **Stop** to stop playback. The browser selects an Arabic voice for Arabic text and an English voice for English text. CloudBot also displays an animated Thinking indicator while the LLM processes a request or an AWS operation is running. The actual voice and accent depend on the speech voices installed in your browser/operating system. For Arabic, install or enable an Arabic speech voice in Windows/Edge settings if no Arabic voice is available.
-
-This reply playback uses the browser's built-in SpeechSynthesis feature, so it does not require a separate TTS API call or TTS key.
-
-## 7. Test the required workflow
-
-### Create
-
-Send or say:
+Send a natural-language request:
 
 ```text
 Create one t2.micro EC2 instance for testing.
 ```
 
-CloudBot should show a preview and ask for confirmation. Reply in a separate message or voice recording with `YES` (Arabic affirmative responses such as `أيوه` are also recognized).
+CloudBot will:
 
-### Reject multiple instances
+1. Understand the request.
+2. Prepare the EC2 configuration.
+3. Validate the requested instance type.
+4. Display a confirmation preview.
+5. Wait for your explicit YES response.
+6. Create the instance using Boto3.
+7. Display the instance details.
 
-Send:
+### 2. Reject Unsafe Requests
+
+For example:
 
 ```text
 Create 3 t2.micro instances.
 ```
 
-CloudBot should reject this request because the assignment allows one instance per request. It must not silently create one or create three.
+CloudBot rejects the request because only one instance is allowed per request.
 
-### Reject a large instance type
-
-Send:
+Another example:
 
 ```text
 Create an m5.large instance.
 ```
 
-CloudBot should reject it because the type is not in the micro/small allowlist.
+CloudBot rejects the request because the instance type is outside the approved allowlist.
 
-### Terminate
+### 3. Terminate an EC2 Instance
 
-Send or say:
+Send:
 
 ```text
 Terminate the instance I just created.
 ```
 
-CloudBot should identify the recent instance, verify its CloudBot tags, show a termination preview, and wait. Reply `YES` in a separate message to send the termination request.
+CloudBot identifies the target instance, verifies its ownership tags, displays a termination preview, and waits for your explicit confirmation.
 
-## Guardrails implemented in code
+### 4. Use Voice Commands
 
-1. **Instance type allowlist:** only `t2.micro`, `t2.small`, `t3.micro`, `t3.small`, `t3a.micro`, and `t3a.small` are accepted.
-2. **One instance per request:** the tool argument count is checked, and `run_instances` always uses `MinCount=1` and `MaxCount=1`.
-3. **Confirmation:** the LLM tools only prepare requests. Actual create/terminate calls are made by `app.py` only after a separate explicit YES message. Voice messages follow the same check.
-4. **Tags:** instance creation uses EC2 `TagSpecifications` for the instance and volume. Every instance receives `Project=CloudBot` and `ManagedBy=CloudBot`, plus Owner and Purpose.
-5. **Safe termination:** CloudBot refuses to terminate an instance unless both ownership tags match.
+- Click the microphone inside the chat composer.
+- Record your request in Arabic or English.
+- Submit the recording.
+- CloudBot transcribes it using Whisper.
+- The request enters the same validation and confirmation workflow as typed messages.
+
+You can also use the Listen control to hear CloudBot's latest response.
+
+---
+
+## Project Structure
+
+```text
+CloudBot-AI-EC2-Agent/
+│
+├── app.py              # Streamlit application and chat interface
+├── agent.py            # AI agent and tool-calling workflow
+├── aws_manager.py      # AWS EC2 operations using Boto3
+├── config.py           # Application configuration
+├── voice.py            # Voice transcription functionality
+│
+├── .env.example        # Environment variables template
+├── .gitignore          # Files excluded from Git
+├── requirements.txt    # Python dependencies
+└── README.md           # Project documentation
+```
+
+---
 
 ## Troubleshooting
 
-**The microphone button is missing or permission is denied**  
-Use a recent Chrome or Edge browser, allow microphone access for `localhost`, and reload the page. Make sure Windows microphone privacy settings allow desktop apps/browser access.
+| Problem | Possible Solution |
+|---|---|
+| `ExpiredToken` | Refresh AWS Academy temporary credentials |
+| `AccessDenied` | Check Learner Lab permissions |
+| Microphone unavailable | Allow microphone access in your browser |
+| Transcription failure | Verify Groq API key and model availability |
+| Missing Arabic voice | Enable an Arabic speech voice in Windows or Edge |
+| Streamlit startup error | Verify the virtual environment and dependencies |
 
-**Transcription fails**  
-Check `GROQ_API_KEY`, internet access, Groq model availability, and usage limits. Try a shorter recording or select Arabic/English instead of Auto detect.
+---
 
-**No Arabic speech voice is available**  
-The read-aloud feature uses installed browser/operating-system voices. Add an Arabic speech voice in Windows or Edge settings, then reload CloudBot. The available dialect may vary by installed voice.
+## Future Improvements
 
-**ExpiredToken / InvalidClientTokenId**  
-The Learner Lab temporary credentials expired. Copy fresh AWS CLI credentials and set all three AWS environment variables again.
+Potential directions for future development:
 
-**UnauthorizedOperation / AccessDenied**  
-The lab role may not allow the requested API. Confirm the lab is running and that the sandbox policy allows the EC2 Describe, RunInstances, and TerminateInstances actions. Do not try to bypass sandbox restrictions.
+- Support additional AWS services such as S3 and Lambda.
+- Introduce a modular Skills system for reusable cloud workflows.
+- Add execution history and audit logs.
+- Improve infrastructure monitoring and reporting.
+- Add more advanced agent planning and validation.
 
-## Suggested demo order
+---
 
-1. Test the AWS connection.
-2. Speak a request for one `t2.micro` instance.
-3. Show the recognized transcript and request preview.
-4. Say or type YES and show the instance ID and public IP.
-5. Click **Listen to latest reply** to demonstrate spoken output.
-6. Request creation of 3 instances and show that the guardrail blocks it.
-7. Request termination of the created instance.
-8. Confirm and show the termination result in CloudBot and the EC2 Console.
+## About the Developer
+
+**Youssef Abozaid**
+
+Data Science & Artificial Intelligence Student | Aspiring AI Engineer
+
+Interested in Artificial Intelligence, Machine Learning, Deep Learning, LLMs, and Cloud Technologies.
+
+<div align="center">
+
+[![GitHub](https://img.shields.io/badge/GitHub-YoussefAbozaid-181717?style=for-the-badge&logo=github)](https://github.com/YoussefAbozaid)
+
+<br/>
+
+**Built with Python, AI, and AWS.**
+
+*Making cloud automation more accessible through natural language.*
+
+</div>
